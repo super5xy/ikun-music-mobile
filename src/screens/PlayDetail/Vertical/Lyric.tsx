@@ -2,6 +2,7 @@ import { memo, useMemo, useEffect, useRef, useCallback } from 'react'
 import {
   View,
   FlatList,
+  Pressable,
   type FlatListProps,
   type LayoutChangeEvent,
   type NativeSyntheticEvent,
@@ -9,7 +10,7 @@ import {
 } from 'react-native'
 // import { useLayout } from '@/utils/hooks'
 import { type Line, useLrcPlay, useLrcSet } from '@/plugins/lyric'
-import { createStyle } from '@/utils/tools'
+import { createStyle, clipboardWriteText, toast } from '@/utils/tools'
 // import { useComponentIds } from '@/store/common/hook'
 import { useTheme } from '@/store/theme/hook'
 import { useSettingValue } from '@/store/setting/hook'
@@ -91,10 +92,17 @@ const LrcLine = memo(
       onLayout(lineNum, nativeEvent.layout.height, nativeEvent.layout.width)
     }
 
+    const handleLongPress = () => {
+      const text = [line.text, ...(line.extendedLyrics ?? [])].filter(Boolean).join('\n')
+      if (!text) return
+      clipboardWriteText(text)
+      toast(global.i18n.t('play_detail_lyric_copied'))
+    }
+
     // textBreakStrategy="simple" 用于解决某些设备上字体被截断的问题
     // https://stackoverflow.com/a/72822360
     return (
-      <View style={styles.line} onLayout={handleLayout}>
+      <Pressable style={styles.line} onLayout={handleLayout} onLongPress={handleLongPress}>
         {isShowFurigana ? (
           <View style={styles.lineFuriganaText}>
             <FuriganaText
@@ -138,7 +146,7 @@ const LrcLine = memo(
             {lrc}
           </AnimatedColorText>
         ))}
-      </View>
+      </Pressable>
     )
   },
   (prevProps, nextProps) => {

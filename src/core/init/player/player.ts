@@ -6,6 +6,7 @@ import { setStop } from '@/plugins/player'
 import { delayUpdateMusicInfo } from '@/plugins/player/playList'
 import playerState from '@/store/player/state'
 import settingState from '@/store/setting/state'
+import { publishCurrentColorOSLyric } from '@/core/colorOSLyric'
 
 export default async (setting: LX.AppSetting) => {
   const setPlayStatus = () => {
@@ -43,6 +44,10 @@ export default async (setting: LX.AppSetting) => {
     }
   }
 
+  const updateLyricMetadata = () => {
+    void publishCurrentColorOSLyric()
+  }
+
   const handleConfigUpdated: typeof global.state_event.configUpdated = (keys, settings) => {
     if (keys.includes('player.togglePlayMethod')) {
       const newValue = settings['player.togglePlayMethod']
@@ -59,5 +64,6 @@ export default async (setting: LX.AppSetting) => {
   global.app_event.on('stop', setStopStatus)
   global.app_event.on('playerEnded', handleEnded)
   global.app_event.on('picUpdated', updatePic)
+  global.app_event.on('picUpdated', updateLyricMetadata)
   global.state_event.on('configUpdated', handleConfigUpdated)
 }

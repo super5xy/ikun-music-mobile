@@ -20,6 +20,9 @@
     android:allowBackup="false"
     android:theme="@style/AppTheme"
     tools:targetApi="n">
+    <meta-data
+      android:name="io.github.andrealtb.lockscreenlyrics.OPLUS_MEDIA_HISTORY"
+      android:value="true" />
     <activity
       android:name=".MainActivity"
       android:configChanges="keyboard|keyboardHidden|orientation|screenLayout|screenSize|smallestScreenSize|uiMode"

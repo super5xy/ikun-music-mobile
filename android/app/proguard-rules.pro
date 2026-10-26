@@ -10,6 +10,10 @@
 # Add any project specific keep options here:
 
 -keep class com.reactnativenavigation.views.element.animators.** { *; }
+-keep class com.ikunshare.music.mobile.coloros.** { *; }
+-keep class com.guichaguri.trackplayer.service.MusicBinder { *; }
+-keep class com.guichaguri.trackplayer.service.MusicManager { *; }
+-keep class com.guichaguri.trackplayer.service.metadata.MetadataManager { *; }
 # -keepclassmembers class com.reactnativenavigation.views.element.animators.** { *; }
 
 

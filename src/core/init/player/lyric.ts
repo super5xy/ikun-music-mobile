@@ -22,24 +22,30 @@ import playerState from '@/store/player/state'
 import { updateNowPlayingTitles } from '@/plugins/player/utils'
 import { setLastLyric } from '@/core/player/playInfo'
 import { state } from '@/plugins/player/playList'
+import { publishCurrentColorOSLyric } from '@/core/colorOSLyric'
 
 const updateRemoteLyric = async (lrc?: string) => {
   setLastLyric(lrc)
   if (lrc == null) {
-    void updateNowPlayingTitles(
+    await updateNowPlayingTitles(
       (state.prevDuration || 0) * 1000,
       playerState.musicInfo.name,
       playerState.musicInfo.singer ?? '',
       playerState.musicInfo.album ?? ''
     )
   } else {
-    void updateNowPlayingTitles(
+    await updateNowPlayingTitles(
       (state.prevDuration || 0) * 1000,
       lrc,
       `${playerState.musicInfo.name}${playerState.musicInfo.singer ? ` - ${playerState.musicInfo.singer}` : ''}`,
       playerState.musicInfo.album ?? ''
     )
   }
+  await publishCurrentColorOSLyric()
+}
+
+const updateColorOSLyric = () => {
+  void publishCurrentColorOSLyric()
 }
 
 export default async (setting: LX.AppSetting) => {
@@ -83,4 +89,5 @@ export default async (setting: LX.AppSetting) => {
   global.app_event.on('error', pause)
   global.app_event.on('musicToggled', stop)
   global.app_event.on('lyricUpdated', setLyric)
+  global.app_event.on('lyricUpdated', updateColorOSLyric)
 }

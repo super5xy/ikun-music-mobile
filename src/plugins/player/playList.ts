@@ -3,6 +3,7 @@ import BackgroundTimer from 'react-native-background-timer'
 import { defaultUrl } from '@/config'
 // import { action as playerAction } from '@/store/modules/player'
 import settingState from '@/store/setting/state'
+import { publishCurrentColorOSLyric } from '@/core/colorOSLyric'
 
 const list: LX.Player.Track[] = []
 
@@ -228,6 +229,7 @@ const updateMetaInfo = async (mInfo: LX.Player.MusicInfo, lyric?: string) => {
     },
     state.isPlaying
   )
+  await publishCurrentColorOSLyric()
 }
 
 // 解决快速切歌导致的通知栏歌曲信息与当前播放歌曲对不上的问题

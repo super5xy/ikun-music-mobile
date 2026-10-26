@@ -5,9 +5,6 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.ServiceConnection;
 import android.os.IBinder;
-import android.support.v4.media.MediaMetadataCompat;
-import android.support.v4.media.session.MediaSessionCompat;
-
 import com.facebook.react.bridge.Promise;
 import com.facebook.react.bridge.ReactApplicationContext;
 import com.facebook.react.bridge.ReactContextBaseJavaModule;
@@ -153,16 +150,38 @@ public class ColorOSLyricModule extends ReactContextBaseJavaModule implements Se
     Object manager = getPrivateField(binder, "manager");
     if (manager == null) return false;
     Object metadataManager = invoke(manager, "getMetadata");
-    MediaSessionCompat session = (MediaSessionCompat) invoke(metadataManager, "getSession");
-    MediaMetadataCompat current = session.getController().getMetadata();
+    Object session = invoke(metadataManager, "getSession");
+    Object controller = invoke(session, "getController");
+    Object current = invoke(controller, "getMetadata");
 
-    MediaMetadataCompat.Builder metadata = current == null
-      ? new MediaMetadataCompat.Builder()
-      : new MediaMetadataCompat.Builder(current);
-    metadata.putString("lyricInfo", payload);
-    session.setMetadata(metadata.build());
+    Object metadata = createMetadataBuilder(current);
+    invoke(metadata, "putString", new Class<?>[] { String.class, String.class }, "lyricInfo", payload);
+    Object builtMetadata = invoke(metadata, "build");
+    invokeCompatible(session, "setMetadata", builtMetadata);
     lastGeneration = generation;
     return true;
+  }
+
+  private static Object createMetadataBuilder(Object current) throws Exception {
+    if (current != null) {
+      Class<?> builderClass = Class.forName(current.getClass().getName() + "$Builder");
+      return builderClass.getConstructor(current.getClass()).newInstance(current);
+    }
+
+    String[] metadataClasses = {
+      "android.support.v4.media.MediaMetadataCompat",
+      "androidx.media.MediaMetadataCompat"
+    };
+    for (String metadataClassName : metadataClasses) {
+      try {
+        Class<?> metadataClass = Class.forName(metadataClassName);
+        Class<?> builderClass = Class.forName(metadataClassName + "$Builder");
+        return builderClass.getConstructor().newInstance();
+      } catch (ClassNotFoundException ignored) {
+        // Try the other MediaCompat namespace used by different AndroidX versions.
+      }
+    }
+    throw new ClassNotFoundException("MediaMetadataCompat");
   }
 
   private static Object getPrivateField(Object target, String fieldName) throws Exception {
@@ -183,5 +202,27 @@ public class ColorOSLyricModule extends ReactContextBaseJavaModule implements Se
     Method method = target.getClass().getMethod(methodName);
     method.setAccessible(true);
     return method.invoke(target);
+  }
+
+  private static Object invoke(
+    Object target,
+    String methodName,
+    Class<?>[] parameterTypes,
+    Object... arguments
+  ) throws Exception {
+    Method method = target.getClass().getMethod(methodName, parameterTypes);
+    method.setAccessible(true);
+    return method.invoke(target, arguments);
+  }
+
+  private static Object invokeCompatible(Object target, String methodName, Object argument)
+    throws Exception {
+    for (Method method : target.getClass().getMethods()) {
+      if (!method.getName().equals(methodName) || method.getParameterTypes().length != 1) continue;
+      if (!method.getParameterTypes()[0].isAssignableFrom(argument.getClass())) continue;
+      method.setAccessible(true);
+      return method.invoke(target, argument);
+    }
+    throw new NoSuchMethodException(methodName);
   }
 }

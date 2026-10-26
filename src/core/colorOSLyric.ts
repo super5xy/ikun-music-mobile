@@ -8,6 +8,28 @@ let publishSequence = 0
 const hasTimedLyric = (lyric?: string | null) =>
   typeof lyric === 'string' && /(?:\[|<)\d{1,3}(?::\d{1,3}){1,2}(?:\.\d{1,3})?(?:\]|>)/.test(lyric)
 
+const hasWordTimedLyric = (lyric?: string | null) =>
+  typeof lyric === 'string' && /<\d{1,3}(?::\d{1,3}){1,2}(?:\.\d{1,3})?>/.test(lyric)
+
+// ColorOS' official parser requires two-digit seconds. Providers sometimes
+// return LRC such as [0:3.2] or [01:02:03], so normalize every timed tag
+// before putting the payload on the MediaSession.
+const timedTagRxp = /([\[<])(\d{1,3}(?::\d{1,3}){1,2}(?:[.:]\d{1,3})?)([\]>])/g
+const normalizeTimedLyric = (lyric?: string | null) => {
+  if (!lyric) return ''
+  return lyric.replace(timedTagRxp, (_, open: string, value: string, close: string) => {
+    const parts = value.split(':')
+    const secondsPart = parts.pop() ?? '0'
+    const secondsParts = secondsPart.split(/[.:]/)
+    const seconds = Number.parseInt(secondsParts[0] || '0', 10)
+    const milliseconds = (secondsParts[1] || '0').padEnd(3, '0').slice(0, 3)
+    const minutes = Number.parseInt(parts.pop() || '0', 10) + Number.parseInt(parts.pop() || '0', 10) * 60
+    return `${open}${minutes.toString().padStart(2, '0')}:${seconds
+      .toString()
+      .padStart(2, '0')}.${milliseconds}${close}`
+  })
+}
+
 const getTrackKey = () => {
   const { id, name, singer } = playerState.musicInfo
   return `${id ?? ''}|${name}|${singer}`
@@ -30,9 +52,18 @@ export const publishCurrentColorOSLyric = async () => {
   const generation = getGeneration()
   const sequence = ++publishSequence
   const duration = playerState.progress.maxPlayTime
-  const lyric = lrc ?? ''
-  const translationLyric = hasTimedLyric(tlrc) ? tlrc : undefined
-  const rawLyric = hasTimedLyric(rawlrc) ? rawlrc : undefined
+  const normalizedLyric = normalizeTimedLyric(lrc)
+  const normalizedTranslation = normalizeTimedLyric(tlrc)
+  const normalizedRaw = normalizeTimedLyric(rawlrc)
+  const translationLyric = hasTimedLyric(normalizedTranslation)
+    ? normalizedTranslation
+    : undefined
+  const rawLyric = hasWordTimedLyric(normalizedRaw) ? normalizedRaw : undefined
+  const lyric = hasTimedLyric(normalizedLyric)
+    ? normalizedLyric
+    : hasTimedLyric(normalizedRaw)
+      ? normalizedRaw
+      : ''
 
   const payload = {
     songName: name,
@@ -49,7 +80,6 @@ export const publishCurrentColorOSLyric = async () => {
     sessionGeneration: generation,
     noLyric: !hasTimedLyric(lyric),
   }
-  const serializedPayload = JSON.stringify(payload)
   const published = await publishNativeColorOSLyric(payload, generation)
   if (sequence !== publishSequence) return false
   return published

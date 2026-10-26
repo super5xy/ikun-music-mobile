@@ -5,6 +5,7 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.ServiceConnection;
 import android.os.IBinder;
+import android.util.Log;
 import com.facebook.react.bridge.Promise;
 import com.facebook.react.bridge.ReactApplicationContext;
 import com.facebook.react.bridge.ReactContextBaseJavaModule;
@@ -26,6 +27,7 @@ import java.util.ArrayDeque;
  */
 public class ColorOSLyricModule extends ReactContextBaseJavaModule implements ServiceConnection {
   private static final String MODULE_NAME = "ColorOSLyricModule";
+  private static final String LOG_TAG = "ColorOSLyric";
   private static final int MAX_PAYLOAD_BYTES = 450 * 1024;
 
   private final ReactApplicationContext reactContext;
@@ -67,8 +69,10 @@ public class ColorOSLyricModule extends ReactContextBaseJavaModule implements Se
     enqueue(() -> {
       try {
         boolean published = publishToSession(payload, generation);
+        Log.d(LOG_TAG, "publish generation=" + generation + " success=" + published);
         promise.resolve(published);
       } catch (Exception error) {
+        Log.w(LOG_TAG, "publish failed: " + error.getClass().getSimpleName() + ": " + error.getMessage());
         promise.reject("publish_lyric_failed", error);
       }
     });
@@ -92,9 +96,9 @@ public class ColorOSLyricModule extends ReactContextBaseJavaModule implements Se
     if (isBinding) return;
 
     try {
-      Intent startIntent = new Intent(reactContext, MusicService.class);
-      reactContext.startService(startIntent);
-
+      // TrackPlayer already owns this service. Do not call startService here:
+      // MusicService creates a new MusicManager in onStartCommand, which would
+      // give us a second MediaSession instead of the active playback session.
       Intent bindIntent = new Intent(reactContext, MusicService.class);
       bindIntent.setAction(Utils.CONNECT_INTENT);
       if (!reactContext.bindService(bindIntent, this, Context.BIND_AUTO_CREATE)) {
@@ -158,6 +162,11 @@ public class ColorOSLyricModule extends ReactContextBaseJavaModule implements Se
     invoke(metadata, "putString", new Class<?>[] { String.class, String.class }, "lyricInfo", payload);
     Object builtMetadata = invoke(metadata, "build");
     invokeCompatible(session, "setMetadata", builtMetadata);
+
+    // TrackPlayer rebuilds its previous metadata on every playback-state update.
+    // Keep the custom key in that builder as well, otherwise pause/seek immediately
+    // removes lyricInfo from the active MediaSession.
+    setPrivateField(metadataManager, "prevMetadata", metadata);
     lastGeneration = generation;
     return true;
   }
@@ -191,6 +200,21 @@ public class ColorOSLyricModule extends ReactContextBaseJavaModule implements Se
         Field field = type.getDeclaredField(fieldName);
         field.setAccessible(true);
         return field.get(target);
+      } catch (NoSuchFieldException ignored) {
+        type = type.getSuperclass();
+      }
+    }
+    throw new NoSuchFieldException(fieldName);
+  }
+
+  private static void setPrivateField(Object target, String fieldName, Object value) throws Exception {
+    Class<?> type = target.getClass();
+    while (type != null) {
+      try {
+        Field field = type.getDeclaredField(fieldName);
+        field.setAccessible(true);
+        field.set(target, value);
+        return;
       } catch (NoSuchFieldException ignored) {
         type = type.getSuperclass();
       }

@@ -65,5 +65,6 @@ export default async (setting: LX.AppSetting) => {
   global.app_event.on('playerEnded', handleEnded)
   global.app_event.on('picUpdated', updatePic)
   global.app_event.on('picUpdated', updateLyricMetadata)
+  updateLyricMetadata()
   global.state_event.on('configUpdated', handleConfigUpdated)
 }

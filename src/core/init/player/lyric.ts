@@ -90,4 +90,5 @@ export default async (setting: LX.AppSetting) => {
   global.app_event.on('musicToggled', stop)
   global.app_event.on('lyricUpdated', setLyric)
   global.app_event.on('lyricUpdated', updateColorOSLyric)
+  void updateColorOSLyric()
 }

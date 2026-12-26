@@ -9,14 +9,14 @@ export default {
   allPage: 1,
 
   musicSearch(str, page, limit) {
-    const searchRequest = httpFetch('http://interface3.music.163.com/eapi/search/song/list/page', {
+    const searchRequest = httpFetch('http://interface3.music.163.com/eapi/search/song/page', {
       method: 'post',
       headers: {
         'User-Agent':
           'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/60.0.3112.90 Safari/537.36',
         origin: 'https://music.163.com',
       },
-      form: eapi('/api/search/song/list/page', {
+      form: eapi('/api/search/song/page', {
         keyword: str,
         needCorrect: '1',
         channel: 'typing',
@@ -38,7 +38,7 @@ export default {
 
     return Promise.all(
       rawList.map(async (item) => {
-        item = item.baseInfo.simpleSongData
+        item = item.baseInfo
 
         const types = []
         const _types = {}
